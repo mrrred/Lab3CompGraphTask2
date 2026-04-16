@@ -2,6 +2,7 @@
 #include "stb_image.h"
 
 #include <GL/glut.h>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -17,6 +18,11 @@
 // Глобальные переменные
 GLuint texID[6];            // идентификаторы текстур по граням
 int winWidth = 800, winHeight = 600; // размеры окна
+float cameraYaw = 30.0f;
+float cameraPitch = 30.0f;
+float cameraDistance = 7.0f;
+bool isLeftMouseDown = false;
+int lastMouseX = 0, lastMouseY = 0;
 
 // Переворот изображения по вертикали (чтобы нижняя строка была первой)
 void flipImageVertically(unsigned char* data, int width, int height, int channels) {
@@ -158,7 +164,15 @@ void display() {
     gluPerspective(45.0, (double)winWidth / winHeight, 1.0, 100.0);
     glMatrixMode(GL_MODELVIEW);
     glLoadIdentity();
-    gluLookAt(3.0, 4.0, 5.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0);
+
+    const float degToRad = 3.14159265f / 180.0f;
+    float yawRad = cameraYaw * degToRad;
+    float pitchRad = cameraPitch * degToRad;
+    float eyeX = cameraDistance * cosf(pitchRad) * sinf(yawRad);
+    float eyeY = cameraDistance * sinf(pitchRad);
+    float eyeZ = cameraDistance * cosf(pitchRad) * cosf(yawRad);
+
+    gluLookAt(eyeX, eyeY, eyeZ, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0);
 
     drawCube();
 
@@ -173,6 +187,47 @@ void reshape(int w, int h) {
     winWidth = w;
     winHeight = h;
     glViewport(0, 0, w, h);
+}
+
+void mouseButton(int button, int state, int x, int y) {
+    if (button == GLUT_LEFT_BUTTON) {
+        if (state == GLUT_DOWN) {
+            isLeftMouseDown = true;
+            lastMouseX = x;
+            lastMouseY = y;
+        }
+        else {
+            isLeftMouseDown = false;
+        }
+    }
+
+    if (state == GLUT_DOWN && button == 3) {
+        cameraDistance -= 0.3f;
+        if (cameraDistance < 2.0f) cameraDistance = 2.0f;
+        glutPostRedisplay();
+    }
+    else if (state == GLUT_DOWN && button == 4) {
+        cameraDistance += 0.3f;
+        if (cameraDistance > 20.0f) cameraDistance = 20.0f;
+        glutPostRedisplay();
+    }
+}
+
+void mouseMotion(int x, int y) {
+    if (!isLeftMouseDown) return;
+
+    int dx = x - lastMouseX;
+    int dy = y - lastMouseY;
+
+    cameraYaw += dx * 0.5f;
+    cameraPitch -= dy * 0.5f;
+
+    if (cameraPitch > 89.0f) cameraPitch = 89.0f;
+    if (cameraPitch < -89.0f) cameraPitch = -89.0f;
+
+    lastMouseX = x;
+    lastMouseY = y;
+    glutPostRedisplay();
 }
 
 // Инициализация OpenGL
@@ -192,6 +247,8 @@ int main(int argc, char** argv) {
 
     glutReshapeFunc(reshape);
     glutDisplayFunc(display);
+    glutMouseFunc(mouseButton);
+    glutMotionFunc(mouseMotion);
 
     glutMainLoop();
 
